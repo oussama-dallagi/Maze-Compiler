@@ -35,9 +35,13 @@
     --wall: 230 35% 22%;
     --wall-edge: 230 40% 30%;
     --path: 230 25% 14%;
-    --player: 50 100% 60%;
-    --start: 145 70% 50%;
-    --end: 0 80% 60%;
+    --player: 14 90% 55%;
+    --start: 145 70% 45%;
+    --end: 0 80% 55%;
+
+    /* Classic printable maze look */
+    --maze-bg: 0 0% 100%;
+    --maze-wall: 220 15% 18%;
 
     --border: 230 25% 20%;
     --input: 230 25% 20%;
@@ -113,5 +117,11 @@
   100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
 }
 
+@keyframes pulse-flat {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
 .animate-pulse-glow { animation: pulse-glow 1.6s ease-in-out infinite; }
+.animate-pulse-glow-flat { animation: pulse-flat 1.4s ease-in-out infinite; transform-origin: center; }
 .animate-win-pop { animation: win-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
