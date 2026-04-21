@@ -178,7 +178,17 @@ const MazeGame = () => {
     return () => clearTimeout(t);
   }, [won, autoRestart, newMaze]);
 
-  // Applique un step avec collision murs.
+  // Refs pour lire la position courante depuis applyStep sans dépendre des state.
+  const txRef = useRef(0);
+  const tyRef = useRef(0);
+  useEffect(() => {
+    txRef.current = tx;
+  }, [tx]);
+  useEffect(() => {
+    tyRef.current = ty;
+  }, [ty]);
+
+  // Applique un step avec collision murs. Retourne false si bloqué.
   const applyStep = useCallback(
     (i: number): boolean => {
       const s = steps[i];
@@ -187,41 +197,34 @@ const MazeGame = () => {
         setAngle((a) => a + s.deg);
         return true;
       }
-      // mouvement : on calcule sur les valeurs actuelles
-      let blocked = false;
-      setTx((curX) => {
-        setTy((curY) => {
-          const res = traceMove(grid, curX, curY, s.dx, s.dy);
-          blocked = res.blocked;
-          if (blocked) {
-            setRuntimeErrors((e) => [
-              ...e,
-              {
-                phase: "runtime",
-                message: "🧱 Wall! La tortue ne peut pas avancer — tournez avant d'avancer.",
-                line: s.line,
-                col: 1,
-              },
-            ]);
-            setRunning(false);
-          }
-          setTrail((tr) => [...tr, { x: res.x, y: res.y }]);
-          if (
-            Math.round(res.x) === endCell[0] &&
-            Math.round(res.y) === endCell[1]
-          ) {
-            setWon(true);
-            setRunning(false);
-          }
-          // setTx callback retournera nouvelle x via fermeture externe
-          // mais on doit retourner la nouvelle valeur directement ici :
-          // → setTy met à jour Y, et on renvoie X depuis le callback parent
-          (window as unknown as { __turtleNX?: number }).__turtleNX = res.x;
-          return res.y;
-        });
-        return (window as unknown as { __turtleNX?: number }).__turtleNX ?? curX;
-      });
-      return !blocked;
+      const res = traceMove(grid, txRef.current, tyRef.current, s.dx, s.dy);
+      txRef.current = res.x;
+      tyRef.current = res.y;
+      setTx(res.x);
+      setTy(res.y);
+      setTrail((tr) => [...tr, { x: res.x, y: res.y }]);
+      if (res.blocked) {
+        setRuntimeErrors((e) => [
+          ...e,
+          {
+            phase: "runtime",
+            message:
+              "🧱 Wall! La tortue ne peut pas avancer — tournez avant d'avancer.",
+            line: s.line,
+            col: 1,
+          },
+        ]);
+        setRunning(false);
+        return false;
+      }
+      if (
+        Math.round(res.x) === endCell[0] &&
+        Math.round(res.y) === endCell[1]
+      ) {
+        setWon(true);
+        setRunning(false);
+      }
+      return true;
     },
     [steps, grid, endCell]
   );
