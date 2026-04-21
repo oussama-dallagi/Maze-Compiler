@@ -4,6 +4,8 @@ import { generateMaze, endOf, START, type Grid } from "@/lib/maze";
 import { compile, type Diagnostic, type TurtleStep } from "@/lib/turtle-lang";
 import MazeBoard from "./MazeBoard";
 import CodeEditor from "./CodeEditor";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { Play, RotateCcw, SkipForward, Square, Trophy } from "lucide-react";
 
 const DIFFICULTIES = {
@@ -25,7 +27,74 @@ repeat 4 {
 }
 forward 2`;
 
-const STEP_DELAY = 220; // ms
+const STEP_DELAY = 220;
+const SAMPLE = 0.05; // pas d'échantillonnage pour la détection de mur
+
+/**
+ * Vérifie si la tortue peut passer d'un point (x,y) à (x+dx,y+dy) sans
+ * franchir de mur. Retourne la position maximale atteinte (juste avant le mur)
+ * et un booléen indiquant s'il y a eu collision.
+ *
+ * Convention grille : path-cells aux coords (2*cx+1, 2*cy+1). Les murs entre
+ * deux path-cells voisines sont à mi-chemin.
+ */
+function traceMove(
+  grid: Grid,
+  x: number,
+  y: number,
+  dx: number,
+  dy: number
+): { x: number; y: number; blocked: boolean } {
+  const dist = Math.hypot(dx, dy);
+  if (dist === 0) return { x, y, blocked: false };
+  const steps = Math.max(1, Math.ceil(dist / SAMPLE));
+  const ux = dx / steps;
+  const uy = dy / steps;
+
+  let cx = x;
+  let cy = y;
+  // cellule logique courante
+  const cellOf = (px: number, py: number): [number, number] => [
+    Math.round(px),
+    Math.round(py),
+  ];
+  let [lcx, lcy] = cellOf(cx, cy);
+
+  for (let i = 0; i < steps; i++) {
+    const nx = cx + ux;
+    const ny = cy + uy;
+    const [ncx, ncy] = cellOf(nx, ny);
+    if (ncx !== lcx || ncy !== lcy) {
+      // On essaie de changer de cellule. Vérifier le mur entre (lcx,lcy) et (ncx,ncy).
+      // Refuser les diagonales : on ne peut traverser qu'une face à la fois.
+      if (ncx !== lcx && ncy !== lcy) {
+        return { x: cx, y: cy, blocked: true };
+      }
+      // Coordonnées dans la grille interleavée
+      const gx1 = lcx * 2 + 1;
+      const gy1 = lcy * 2 + 1;
+      const gx2 = ncx * 2 + 1;
+      const gy2 = ncy * 2 + 1;
+      const wx = (gx1 + gx2) / 2;
+      const wy = (gy1 + gy2) / 2;
+      // Hors grille = mur
+      if (
+        wy < 0 ||
+        wx < 0 ||
+        wy >= grid.length ||
+        wx >= grid[0].length ||
+        grid[wy][wx] === 1
+      ) {
+        return { x: cx, y: cy, blocked: true };
+      }
+      lcx = ncx;
+      lcy = ncy;
+    }
+    cx = nx;
+    cy = ny;
+  }
+  return { x: cx, y: cy, blocked: false };
+}
 
 const MazeGame = () => {
   const [difficulty, setDifficulty] = useState<Difficulty>("medium");
@@ -34,12 +103,16 @@ const MazeGame = () => {
   );
   const [code, setCode] = useState(DEFAULT_CODE);
   const [diagnostics, setDiagnostics] = useState<Diagnostic[]>([]);
+  const [runtimeErrors, setRuntimeErrors] = useState<Diagnostic[]>([]);
   const [steps, setSteps] = useState<TurtleStep[]>([]);
   const [stepIdx, setStepIdx] = useState(0);
   const [running, setRunning] = useState(false);
   const [won, setWon] = useState(false);
+  const [autoRestart, setAutoRestart] = useState(true);
+  const [jumpTo, setJumpTo] = useState<
+    { line: number; col: number; length?: number; nonce: number } | null
+  >(null);
 
-  // Tortue : position en cellules logiques, angle en degrés (0 = nord).
   const startCell: [number, number] = useMemo(() => [0, 0], []);
   const [tx, setTx] = useState(0);
   const [ty, setTy] = useState(0);
@@ -53,7 +126,6 @@ const MazeGame = () => {
   const cellsX = (grid[0].length - 1) / 2;
   const cellsY = (grid.length - 1) / 2;
 
-  // Taille de cellule responsive.
   const [viewport, setViewport] = useState(
     typeof window !== "undefined" ? window.innerWidth : 1024
   );
@@ -75,6 +147,7 @@ const MazeGame = () => {
     setStepIdx(0);
     setRunning(false);
     setWon(false);
+    setRuntimeErrors([]);
   }, [startCell]);
 
   const newMaze = useCallback(
@@ -86,7 +159,7 @@ const MazeGame = () => {
     [difficulty, resetTurtle]
   );
 
-  // Compile à chaque modif du code (debounced via state).
+  // Compile en continu (debounced).
   useEffect(() => {
     const t = setTimeout(() => {
       const r = compile(code);
@@ -96,36 +169,67 @@ const MazeGame = () => {
     return () => clearTimeout(t);
   }, [code]);
 
-  // Applique un step à la tortue.
+  // Auto-restart : après victoire, attend puis génère nouveau labyrinthe.
+  useEffect(() => {
+    if (!won || !autoRestart) return;
+    const t = setTimeout(() => {
+      newMaze();
+    }, 1800);
+    return () => clearTimeout(t);
+  }, [won, autoRestart, newMaze]);
+
+  // Refs pour lire la position courante depuis applyStep sans dépendre des state.
+  const txRef = useRef(0);
+  const tyRef = useRef(0);
+  useEffect(() => {
+    txRef.current = tx;
+  }, [tx]);
+  useEffect(() => {
+    tyRef.current = ty;
+  }, [ty]);
+
+  // Applique un step avec collision murs. Retourne false si bloqué.
   const applyStep = useCallback(
-    (i: number) => {
+    (i: number): boolean => {
       const s = steps[i];
-      if (!s) return;
+      if (!s) return false;
       if (s.kind === "turn") {
         setAngle((a) => a + s.deg);
-      } else {
-        setTx((x) => {
-          setTy((y) => {
-            const nx = x + s.dx;
-            const ny = y + s.dy;
-            setTrail((tr) => [...tr, { x: nx, y: ny }]);
-            // Test d'arrivée : tortue dans la cellule de fin.
-            if (
-              Math.round(nx) === endCell[0] &&
-              Math.round(ny) === endCell[1]
-            ) {
-              setWon(true);
-            }
-            return ny;
-          });
-          return x + s.dx;
-        });
+        return true;
       }
+      const res = traceMove(grid, txRef.current, tyRef.current, s.dx, s.dy);
+      txRef.current = res.x;
+      tyRef.current = res.y;
+      setTx(res.x);
+      setTy(res.y);
+      setTrail((tr) => [...tr, { x: res.x, y: res.y }]);
+      if (res.blocked) {
+        setRuntimeErrors((e) => [
+          ...e,
+          {
+            phase: "runtime",
+            message:
+              "🧱 Wall! La tortue ne peut pas avancer — tournez avant d'avancer.",
+            line: s.line,
+            col: 1,
+          },
+        ]);
+        setRunning(false);
+        return false;
+      }
+      if (
+        Math.round(res.x) === endCell[0] &&
+        Math.round(res.y) === endCell[1]
+      ) {
+        setWon(true);
+        setRunning(false);
+      }
+      return true;
     },
-    [steps, endCell]
+    [steps, grid, endCell]
   );
 
-  // Exécution animée.
+  // Boucle d'exécution animée.
   const timerRef = useRef<number | null>(null);
   useEffect(() => {
     if (!running) return;
@@ -134,8 +238,8 @@ const MazeGame = () => {
       return;
     }
     timerRef.current = window.setTimeout(() => {
-      applyStep(stepIdx);
-      setStepIdx((i) => i + 1);
+      const ok = applyStep(stepIdx);
+      if (ok) setStepIdx((i) => i + 1);
     }, STEP_DELAY);
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
@@ -145,21 +249,20 @@ const MazeGame = () => {
   const handleRun = () => {
     if (diagnostics.length || !steps.length) return;
     resetTurtle();
-    // léger délai pour laisser reset s'appliquer
     setTimeout(() => setRunning(true), 30);
   };
-
   const handleStep = () => {
     if (diagnostics.length || !steps.length) return;
     if (stepIdx >= steps.length) {
       resetTurtle();
       return;
     }
-    applyStep(stepIdx);
-    setStepIdx((i) => i + 1);
+    const ok = applyStep(stepIdx);
+    if (ok) setStepIdx((i) => i + 1);
   };
-
   const handleStop = () => setRunning(false);
+
+  const allDiagnostics = [...diagnostics, ...runtimeErrors];
 
   const phaseLabel = (p: Diagnostic["phase"]) =>
     ({
@@ -177,6 +280,15 @@ const MazeGame = () => {
       runtime: "bg-muted text-muted-foreground",
     }[p]);
 
+  const handleDiagClick = (d: Diagnostic) => {
+    setJumpTo({
+      line: d.line,
+      col: d.col,
+      length: d.length,
+      nonce: Date.now(),
+    });
+  };
+
   return (
     <div className="min-h-screen px-4 py-6 flex flex-col items-center gap-6">
       <header className="text-center space-y-1">
@@ -190,13 +302,13 @@ const MazeGame = () => {
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full max-w-6xl">
-        {/* Colonne éditeur */}
+        {/* Éditeur */}
         <section className="flex flex-col gap-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <h2 className="text-sm font-semibold text-muted-foreground">
               Programme
             </h2>
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-wrap">
               <Button
                 size="sm"
                 onClick={handleRun}
@@ -237,37 +349,42 @@ const MazeGame = () => {
           <CodeEditor
             value={code}
             onChange={setCode}
-            diagnostics={diagnostics}
+            diagnostics={allDiagnostics}
+            jumpTo={jumpTo}
           />
 
-          {/* Console */}
-          <div className="rounded-lg border border-border bg-card p-3 text-xs font-mono max-h-40 overflow-auto">
-            {diagnostics.length === 0 ? (
+          {/* Console diagnostics */}
+          <div className="rounded-lg border border-border bg-card p-3 text-xs font-mono max-h-44 overflow-auto">
+            {allDiagnostics.length === 0 ? (
               <div className="text-success">
                 ✓ Aucune erreur — {steps.length} instruction(s) compilée(s).
               </div>
             ) : (
               <ul className="space-y-1">
-                {diagnostics.map((d, i) => (
-                  <li key={i} className="flex items-start gap-2">
-                    <span
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${phaseColor(
-                        d.phase
-                      )}`}
+                {allDiagnostics.map((d, i) => (
+                  <li key={i}>
+                    <button
+                      onClick={() => handleDiagClick(d)}
+                      className="w-full text-left flex items-start gap-2 hover:bg-secondary/50 rounded px-1 py-0.5 transition-colors"
                     >
-                      {phaseLabel(d.phase)}
-                    </span>
-                    <span className="text-muted-foreground">
-                      L{d.line}:C{d.col}
-                    </span>
-                    <span className="text-foreground">{d.message}</span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 ${phaseColor(
+                          d.phase
+                        )}`}
+                      >
+                        {phaseLabel(d.phase)}
+                      </span>
+                      <span className="text-muted-foreground shrink-0">
+                        L{d.line}:C{d.col}
+                      </span>
+                      <span className="text-foreground">{d.message}</span>
+                    </button>
                   </li>
                 ))}
               </ul>
             )}
           </div>
 
-          {/* Aide syntaxe */}
           <details className="text-xs text-muted-foreground bg-card border border-border rounded-lg p-3">
             <summary className="cursor-pointer font-semibold text-foreground">
               Référence du langage
@@ -285,7 +402,7 @@ if expr CMP expr { ... } else { ... }
           </details>
         </section>
 
-        {/* Colonne labyrinthe */}
+        {/* Labyrinthe */}
         <section className="flex flex-col gap-3 items-center">
           <div className="flex items-center gap-3 flex-wrap justify-center">
             <div className="flex gap-1 p-1 rounded-lg bg-card border border-border">
@@ -312,13 +429,23 @@ if expr CMP expr { ... } else { ... }
               onClick={() => newMaze()}
               className="gap-1"
             >
-              <RotateCcw className="w-4 h-4" /> Nouveau labyrinthe
+              <RotateCcw className="w-4 h-4" /> Nouveau
             </Button>
             <div className="px-3 py-1.5 rounded-lg bg-card border border-border text-xs">
               <span className="text-muted-foreground">Étape </span>
               <span className="font-mono font-bold text-primary">
                 {stepIdx}/{steps.length}
               </span>
+            </div>
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-card border border-border">
+              <Switch
+                id="auto-restart"
+                checked={autoRestart}
+                onCheckedChange={setAutoRestart}
+              />
+              <Label htmlFor="auto-restart" className="text-xs cursor-pointer">
+                Auto-reset après victoire
+              </Label>
             </div>
           </div>
 
@@ -340,18 +467,24 @@ if expr CMP expr { ... } else { ... }
                   <h2 className="text-2xl font-bold text-gradient">
                     Sortie atteinte !
                   </h2>
-                  <Button onClick={resetTurtle} className="gap-2">
-                    <RotateCcw className="w-4 h-4" /> Recommencer
-                  </Button>
+                  {autoRestart ? (
+                    <p className="text-xs text-muted-foreground">
+                      Nouveau labyrinthe dans un instant…
+                    </p>
+                  ) : (
+                    <Button onClick={() => newMaze()} className="gap-2">
+                      <RotateCcw className="w-4 h-4" /> Nouveau labyrinthe
+                    </Button>
+                  )}
                 </div>
               </div>
             )}
           </div>
 
           <p className="text-xs text-muted-foreground text-center max-w-sm">
-            Sortie en {cellsX - 1},{cellsY - 1}. La tortue commence en (0,0)
-            tournée vers le haut. Les murs ne bloquent pas le mouvement (mode
-            tortue libre).
+            Sortie en ({cellsX - 1}, {cellsY - 1}). La tortue commence en (0, 0)
+            tournée vers le haut. Les murs bloquent le mouvement : tournez
+            avant d'avancer.
           </p>
         </section>
       </div>
