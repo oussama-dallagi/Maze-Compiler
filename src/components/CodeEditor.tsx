@@ -84,9 +84,9 @@ const CodeEditor = ({ value, onChange, diagnostics }: CodeEditorProps) => {
 
 function escapeHtml(s: string) {
   return s
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 }
 
 export default CodeEditor;
