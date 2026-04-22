@@ -30,6 +30,8 @@ export class Interpreter {
     string,
     { params: string[]; body: Stmt[] }
   >();
+  /** Tableau global de séquences (déclaré via tab(n)={...}). */
+  private tabs: Stmt[][] = [];
   /** Angle simulé (0 = nord). Sert au calcul des vecteurs de move. */
   private angle = 0;
   private ctx: InterpretContext;
@@ -41,10 +43,12 @@ export class Interpreter {
   public run(
     ast: Stmt[]
   ): { steps: TurtleStep[]; errors: CompilerError[] } {
-    // Enregistrer les fonctions au préalable
+    // Enregistrer les fonctions et tableaux au préalable
     for (const s of ast) {
       if (s.kind === "Func") {
         this.functions.set(s.name, { params: s.params, body: s.body });
+      } else if (s.kind === "TabDecl") {
+        this.tabs = s.sequences;
       }
     }
     this.execBlock(ast, new Map());
@@ -97,7 +101,12 @@ export class Interpreter {
       case "Color": {
         const v = this.evalExpr(s.expr, scope);
         const color = typeof v === "string" ? v : String(v);
-        this.steps.push({ kind: "color", color, line: s.line });
+        this.steps.push({
+          kind: "color",
+          target: s.target,
+          color,
+          line: s.line,
+        });
         return null;
       }
       case "Width": {
