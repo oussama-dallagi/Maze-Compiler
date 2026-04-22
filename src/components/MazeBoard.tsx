@@ -26,6 +26,8 @@ interface MazeBoardProps {
   turtleAngle: number;
   /** Trace dessinée par la tortue (liste de segments avec couleur/largeur). */
   trail?: TrailSegment[];
+  /** Couleur du personnage (tortue). */
+  turtleColor?: string;
 }
 
 /**
@@ -40,6 +42,7 @@ const MazeBoard = ({
   turtleY,
   turtleAngle,
   trail = [],
+  turtleColor,
 }: MazeBoardProps) => {
   const W = grid[0].length;
   const H = grid.length;
