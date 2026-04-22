@@ -15,18 +15,21 @@ const DIFFICULTIES = {
 } as const;
 type Difficulty = keyof typeof DIFFICULTIES;
 
-const DEFAULT_CODE = `// Pilote la tortue !
-// forward/back N  right/left deg  repeat N {..}  if a>b {..} else {..}
-// let x=1   color "red"   width 3   speed 6   penup/pendown   clear
-// goto x,y   random(n)   isWall()   func nom(a,b) { return a+b }
+const DEFAULT_CODE = `// Pilote la tortue ! Syntaxe stricte : (args) et ; obligatoires.
+// forward(N); back(N); right(deg); left(deg);
+// repeat(N) { ... }   if(a > b) { ... } else { ... }
+// let x = 1;          color("L", "#ff0000");  color("P", "#00ff00");
+// width(3);  speed(6);  penup();  pendown();  clear();  goto(x, y);
+// tab(2) = { { forward(1); right(90); }, { forward(2); left(90); } };
+// tab(1);  // exécute la 1ère séquence
 
-speed 6
-let pas = 1
-repeat 4 {
-  forward pas
-  right 90
+speed(6);
+let pas = 1;
+repeat(4) {
+  forward(pas);
+  right(90);
 }
-forward 2`;
+forward(2);`;
 
 const STEP_DELAY = 220;
 const SAMPLE = 0.05; // pas d'échantillonnage pour la détection de mur
@@ -125,6 +128,7 @@ const MazeGame = () => {
   const colorRef = useRef("hsl(var(--accent))");
   const widthRef = useRef(0);
   const speedRef = useRef(STEP_DELAY);
+  const [turtleColor, setTurtleColor] = useState<string>("hsl(var(--player))");
 
   const end = useMemo(() => endOf(grid), [grid]);
   const endCell: [number, number] = [(end[0] - 1) / 2, (end[1] - 1) / 2];
@@ -157,6 +161,7 @@ const MazeGame = () => {
     colorRef.current = "hsl(var(--accent))";
     widthRef.current = 0;
     speedRef.current = STEP_DELAY;
+    setTurtleColor("hsl(var(--player))");
   }, [startCell]);
 
   const newMaze = useCallback(
@@ -231,7 +236,11 @@ const MazeGame = () => {
           penRef.current = s.down;
           return true;
         case "color":
-          colorRef.current = s.color;
+          if (s.target === "P") {
+            setTurtleColor(s.color);
+          } else {
+            colorRef.current = s.color;
+          }
           return true;
         case "width":
           widthRef.current = s.width;
