@@ -466,26 +466,33 @@ const MazeGame = () => {
             <summary className="cursor-pointer font-semibold text-foreground">
               Référence du langage
             </summary>
-            <pre className="mt-2 whitespace-pre-wrap leading-relaxed">{`forward N | back N        // avance / recule
-right deg | left deg      // rotation
-let x = expr              // déclare    x = expr   (assigne)
-repeat N { ... }
-if expr CMP expr { ... } else { ... }
+            <pre className="mt-2 whitespace-pre-wrap leading-relaxed">{`// Syntaxe stricte : (args) et ; obligatoires
+forward(N);   back(N);            // avance / recule
+right(deg);   left(deg);          // rotation
+let x = expr;                     // déclare    x = expr;   (assigne)
+repeat(N) { ... }
+if(expr CMP expr) { ... } else { ... }
 // CMP : < > <= >= == !=
 
-color "red" | color "#f00"   // couleur du trait
-width N                       // épaisseur du trait
-speed N                       // 1 (lent) .. 10 (rapide)
-penup | pendown               // lève / pose la plume
-clear                         // efface la trace
-goto x, y                     // téléporte la tortue
+color("L", "#ff0000");            // L = couleur de la ligne (trait)
+color("P", "#00ff00");            // P = couleur du Personnage (tortue)
+width(N);                         // épaisseur du trait
+speed(N);                         // 1 (lent) .. 10 (rapide)
+penup();   pendown();             // lève / pose la plume
+clear();                          // efface la trace
+goto(x, y);                       // téléporte la tortue
 
-func nom(a, b) { ... return a + b }
-nom(1, 2)                     // appel de fonction
-random(N)                     // entier 0..N-1
-isWall()                      // 1 si mur devant, sinon 0
+// Tableaux indexés (séquences réutilisables)
+tab(2) = {
+  { forward(1); right(90); },
+  { forward(2); left(90); }
+};
+tab(1);                           // exécute la 1ère séquence
 
-// Expressions : + - * / ( )  -  Strings "..." pour color`}</pre>
+func nom(a, b) { return a + b; }
+nom(1, 2);                        // appel de fonction
+random(N);                        // entier 0..N-1
+isWall();                         // 1 si mur devant, sinon 0`}</pre>
           </details>
         </section>
 
@@ -546,6 +553,7 @@ isWall()                      // 1 si mur devant, sinon 0
               turtleY={ty}
               turtleAngle={angle}
               trail={trail}
+              turtleColor={turtleColor}
             />
             {won && (
               <div className="absolute inset-0 flex items-center justify-center backdrop-blur-sm bg-background/70 rounded-2xl">
