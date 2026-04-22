@@ -116,6 +116,7 @@ export class Lexer {
         "(": TokenType.LPAREN,
         ")": TokenType.RPAREN,
         ",": TokenType.COMMA,
+        ";": TokenType.SEMI,
         "+": TokenType.PLUS,
         "-": TokenType.MINUS,
         "*": TokenType.MULTIPLY,
