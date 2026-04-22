@@ -15,11 +15,12 @@ const DIFFICULTIES = {
 } as const;
 type Difficulty = keyof typeof DIFFICULTIES;
 
-const DEFAULT_CODE = `// Déplace la tortue avec du code !
-// forward / back <distance>   right / left <angle>
-// repeat <n> { ... }           if a > b { ... } else { ... }
-// let x = 1                    x = x + 1
+const DEFAULT_CODE = `// Pilote la tortue !
+// forward/back N  right/left deg  repeat N {..}  if a>b {..} else {..}
+// let x=1   color "red"   width 3   speed 6   penup/pendown   clear
+// goto x,y   random(n)   isWall()   func nom(a,b) { return a+b }
 
+speed 6
 let pas = 1
 repeat 4 {
   forward pas
