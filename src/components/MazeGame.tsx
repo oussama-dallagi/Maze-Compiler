@@ -117,9 +117,13 @@ const MazeGame = () => {
   const [tx, setTx] = useState(0);
   const [ty, setTy] = useState(0);
   const [angle, setAngle] = useState(0);
-  const [trail, setTrail] = useState<Array<{ x: number; y: number }>>([
-    { x: 0, y: 0 },
-  ]);
+  const [trail, setTrail] = useState<TrailSegment[]>([]);
+
+  // État courant de la "plume" (mis à jour par les steps color/width/pen/speed).
+  const penRef = useRef(true);
+  const colorRef = useRef("hsl(var(--accent))");
+  const widthRef = useRef(0);
+  const speedRef = useRef(STEP_DELAY);
 
   const end = useMemo(() => endOf(grid), [grid]);
   const endCell: [number, number] = [(end[0] - 1) / 2, (end[1] - 1) / 2];
@@ -143,11 +147,15 @@ const MazeGame = () => {
     setTx(startCell[0]);
     setTy(startCell[1]);
     setAngle(0);
-    setTrail([{ x: startCell[0], y: startCell[1] }]);
+    setTrail([]);
     setStepIdx(0);
     setRunning(false);
     setWon(false);
     setRuntimeErrors([]);
+    penRef.current = true;
+    colorRef.current = "hsl(var(--accent))";
+    widthRef.current = 0;
+    speedRef.current = STEP_DELAY;
   }, [startCell]);
 
   const newMaze = useCallback(
@@ -188,45 +196,104 @@ const MazeGame = () => {
     tyRef.current = ty;
   }, [ty]);
 
-  // Applique un step avec collision murs. Retourne false si bloqué.
+  // Trace un segment si la plume est baissée.
+  const pushTrail = useCallback(
+    (x1: number, y1: number, x2: number, y2: number) => {
+      if (!penRef.current) return;
+      if (x1 === x2 && y1 === y2) return;
+      setTrail((tr) => [
+        ...tr,
+        {
+          x1,
+          y1,
+          x2,
+          y2,
+          color: colorRef.current,
+          width: widthRef.current,
+        },
+      ]);
+    },
+    []
+  );
+
+  // Applique un step. Retourne false si bloqué par un mur.
   const applyStep = useCallback(
     (i: number): boolean => {
       const s = steps[i];
       if (!s) return false;
-      if (s.kind === "turn") {
-        setAngle((a) => a + s.deg);
-        return true;
+
+      switch (s.kind) {
+        case "turn":
+          setAngle((a) => a + s.deg);
+          return true;
+        case "pen":
+          penRef.current = s.down;
+          return true;
+        case "color":
+          colorRef.current = s.color;
+          return true;
+        case "width":
+          widthRef.current = s.width;
+          return true;
+        case "speed":
+          // 1 (lent) .. 10 (rapide) -> 540..40 ms
+          speedRef.current = Math.max(40, 600 - s.speed * 60);
+          return true;
+        case "clear":
+          setTrail([]);
+          return true;
+        case "goto": {
+          const x0 = txRef.current;
+          const y0 = tyRef.current;
+          txRef.current = s.x;
+          tyRef.current = s.y;
+          setTx(s.x);
+          setTy(s.y);
+          pushTrail(x0, y0, s.x, s.y);
+          if (
+            Math.round(s.x) === endCell[0] &&
+            Math.round(s.y) === endCell[1]
+          ) {
+            setWon(true);
+            setRunning(false);
+          }
+          return true;
+        }
+        case "move": {
+          const x0 = txRef.current;
+          const y0 = tyRef.current;
+          const res = traceMove(grid, x0, y0, s.dx, s.dy);
+          txRef.current = res.x;
+          tyRef.current = res.y;
+          setTx(res.x);
+          setTy(res.y);
+          pushTrail(x0, y0, res.x, res.y);
+          if (res.blocked) {
+            setRuntimeErrors((e) => [
+              ...e,
+              {
+                phase: "runtime",
+                message:
+                  "🧱 Wall! La tortue ne peut pas avancer — tournez avant d'avancer.",
+                line: s.line,
+                col: 1,
+              },
+            ]);
+            setRunning(false);
+            return false;
+          }
+          if (
+            Math.round(res.x) === endCell[0] &&
+            Math.round(res.y) === endCell[1]
+          ) {
+            setWon(true);
+            setRunning(false);
+          }
+          return true;
+        }
       }
-      const res = traceMove(grid, txRef.current, tyRef.current, s.dx, s.dy);
-      txRef.current = res.x;
-      tyRef.current = res.y;
-      setTx(res.x);
-      setTy(res.y);
-      setTrail((tr) => [...tr, { x: res.x, y: res.y }]);
-      if (res.blocked) {
-        setRuntimeErrors((e) => [
-          ...e,
-          {
-            phase: "runtime",
-            message:
-              "🧱 Wall! La tortue ne peut pas avancer — tournez avant d'avancer.",
-            line: s.line,
-            col: 1,
-          },
-        ]);
-        setRunning(false);
-        return false;
-      }
-      if (
-        Math.round(res.x) === endCell[0] &&
-        Math.round(res.y) === endCell[1]
-      ) {
-        setWon(true);
-        setRunning(false);
-      }
-      return true;
     },
-    [steps, grid, endCell]
+    [steps, grid, endCell, pushTrail]
   );
 
   // Boucle d'exécution animée.
