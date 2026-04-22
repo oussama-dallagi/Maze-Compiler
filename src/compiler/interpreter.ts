@@ -158,6 +158,24 @@ export class Interpreter {
       case "Func":
         // déjà enregistrée à l'init
         return null;
+      case "TabDecl":
+        // déjà enregistré à l'init — rien à faire ici
+        return null;
+      case "TabCall": {
+        const idx = Math.floor(this.toNum(this.evalExpr(s.index, scope)));
+        // 1-based pour rester intuitif côté utilisateur
+        const seq = this.tabs[idx - 1];
+        if (!seq) {
+          this.errors.push({
+            type: "Runtime",
+            message: `tab(${idx}) hors limites (taille ${this.tabs.length})`,
+            line: s.line,
+            column: s.column,
+          });
+          return null;
+        }
+        return this.execBlock(seq, new Map(scope));
+      }
       case "Return":
         return {
           __return: true,

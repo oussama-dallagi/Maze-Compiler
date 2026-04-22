@@ -95,6 +95,14 @@ export class SemanticAnalyzer {
           this.checkStmts(s.body, inner);
           break;
         }
+        case "TabDecl":
+          for (const seq of s.sequences) {
+            this.checkStmts(seq, new Set(scope));
+          }
+          break;
+        case "TabCall":
+          this.checkExpr(s.index, scope);
+          break;
         case "Return":
           if (s.expr) this.checkExpr(s.expr, scope);
           break;
