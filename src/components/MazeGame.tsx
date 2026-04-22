@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { generateMaze, endOf, START, type Grid } from "@/lib/maze";
-import { compile, type Diagnostic, type TurtleStep } from "@/lib/turtle-lang";
-import MazeBoard from "./MazeBoard";
+import { compile, type Diagnostic, type TurtleStep } from "@/compiler";
+import MazeBoard, { type TrailSegment } from "./MazeBoard";
 import CodeEditor from "./CodeEditor";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
