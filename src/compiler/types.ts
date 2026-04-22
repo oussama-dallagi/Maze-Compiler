@@ -10,6 +10,7 @@ export enum TokenType {
   ELSE = "ELSE",
   FUNC = "FUNC",
   RETURN = "RETURN",
+  TAB = "TAB",
 
   // Commandes tortue
   FORWARD = "FORWARD",
@@ -44,6 +45,7 @@ export enum TokenType {
   LBRACE = "LBRACE",
   RBRACE = "RBRACE",
   COMMA = "COMMA",
+  SEMI = "SEMI",
   GT = "GT",
   LT = "LT",
   GTE = "GTE",
@@ -105,6 +107,8 @@ export interface Cond {
   column: number;
 }
 
+export type ColorTarget = "L" | "P";
+
 export type Stmt =
   | {
       kind: "Move";
@@ -120,7 +124,13 @@ export type Stmt =
       line: number;
       column: number;
     }
-  | { kind: "Color"; expr: Expr; line: number; column: number }
+  | {
+      kind: "Color";
+      target: ColorTarget;
+      expr: Expr;
+      line: number;
+      column: number;
+    }
   | { kind: "Width"; expr: Expr; line: number; column: number }
   | { kind: "Speed"; expr: Expr; line: number; column: number }
   | { kind: "PenUp"; line: number; column: number }
@@ -159,6 +169,21 @@ export type Stmt =
       column: number;
     }
   | { kind: "Return"; expr?: Expr; line: number; column: number }
+  | {
+      // tab(n) = { {seq1}, {seq2}, ... }   — déclaration
+      kind: "TabDecl";
+      size: number;
+      sequences: Stmt[][];
+      line: number;
+      column: number;
+    }
+  | {
+      // tab(i);  — exécute la i-ème séquence (1-based)
+      kind: "TabCall";
+      index: Expr;
+      line: number;
+      column: number;
+    }
   | { kind: "ExprStmt"; expr: Expr; line: number; column: number };
 
 // ---------- Étapes produites par l'interpréteur ----------
@@ -174,7 +199,12 @@ export type TurtleStep =
       line: number;
     }
   | { kind: "pen"; down: boolean; line: number }
-  | { kind: "color"; color: string; line: number }
+  | {
+      kind: "color";
+      target: ColorTarget;
+      color: string;
+      line: number;
+    }
   | { kind: "width"; width: number; line: number }
   | { kind: "speed"; speed: number; line: number }
   | { kind: "clear"; line: number };
@@ -212,6 +242,7 @@ export const KEYWORDS: Record<string, TokenType> = {
   else: TokenType.ELSE,
   func: TokenType.FUNC,
   return: TokenType.RETURN,
+  tab: TokenType.TAB,
   forward: TokenType.FORWARD,
   fd: TokenType.FORWARD,
   back: TokenType.BACKWARD,

@@ -15,18 +15,21 @@ const DIFFICULTIES = {
 } as const;
 type Difficulty = keyof typeof DIFFICULTIES;
 
-const DEFAULT_CODE = `// Pilote la tortue !
-// forward/back N  right/left deg  repeat N {..}  if a>b {..} else {..}
-// let x=1   color "red"   width 3   speed 6   penup/pendown   clear
-// goto x,y   random(n)   isWall()   func nom(a,b) { return a+b }
+const DEFAULT_CODE = `// Pilote la tortue ! Syntaxe stricte : (args) et ; obligatoires.
+// forward(N); back(N); right(deg); left(deg);
+// repeat(N) { ... }   if(a > b) { ... } else { ... }
+// let x = 1;          color("L", "#ff0000");  color("P", "#00ff00");
+// width(3);  speed(6);  penup();  pendown();  clear();  goto(x, y);
+// tab(2) = { { forward(1); right(90); }, { forward(2); left(90); } };
+// tab(1);  // exécute la 1ère séquence
 
-speed 6
-let pas = 1
-repeat 4 {
-  forward pas
-  right 90
+speed(6);
+let pas = 1;
+repeat(4) {
+  forward(pas);
+  right(90);
 }
-forward 2`;
+forward(2);`;
 
 const STEP_DELAY = 220;
 const SAMPLE = 0.05; // pas d'échantillonnage pour la détection de mur
@@ -125,6 +128,7 @@ const MazeGame = () => {
   const colorRef = useRef("hsl(var(--accent))");
   const widthRef = useRef(0);
   const speedRef = useRef(STEP_DELAY);
+  const [turtleColor, setTurtleColor] = useState<string>("hsl(var(--player))");
 
   const end = useMemo(() => endOf(grid), [grid]);
   const endCell: [number, number] = [(end[0] - 1) / 2, (end[1] - 1) / 2];
@@ -157,6 +161,7 @@ const MazeGame = () => {
     colorRef.current = "hsl(var(--accent))";
     widthRef.current = 0;
     speedRef.current = STEP_DELAY;
+    setTurtleColor("hsl(var(--player))");
   }, [startCell]);
 
   const newMaze = useCallback(
@@ -231,7 +236,11 @@ const MazeGame = () => {
           penRef.current = s.down;
           return true;
         case "color":
-          colorRef.current = s.color;
+          if (s.target === "P") {
+            setTurtleColor(s.color);
+          } else {
+            colorRef.current = s.color;
+          }
           return true;
         case "width":
           widthRef.current = s.width;
@@ -457,26 +466,33 @@ const MazeGame = () => {
             <summary className="cursor-pointer font-semibold text-foreground">
               Référence du langage
             </summary>
-            <pre className="mt-2 whitespace-pre-wrap leading-relaxed">{`forward N | back N        // avance / recule
-right deg | left deg      // rotation
-let x = expr              // déclare    x = expr   (assigne)
-repeat N { ... }
-if expr CMP expr { ... } else { ... }
+            <pre className="mt-2 whitespace-pre-wrap leading-relaxed">{`// Syntaxe stricte : (args) et ; obligatoires
+forward(N);   back(N);            // avance / recule
+right(deg);   left(deg);          // rotation
+let x = expr;                     // déclare    x = expr;   (assigne)
+repeat(N) { ... }
+if(expr CMP expr) { ... } else { ... }
 // CMP : < > <= >= == !=
 
-color "red" | color "#f00"   // couleur du trait
-width N                       // épaisseur du trait
-speed N                       // 1 (lent) .. 10 (rapide)
-penup | pendown               // lève / pose la plume
-clear                         // efface la trace
-goto x, y                     // téléporte la tortue
+color("L", "#ff0000");            // L = couleur de la ligne (trait)
+color("P", "#00ff00");            // P = couleur du Personnage (tortue)
+width(N);                         // épaisseur du trait
+speed(N);                         // 1 (lent) .. 10 (rapide)
+penup();   pendown();             // lève / pose la plume
+clear();                          // efface la trace
+goto(x, y);                       // téléporte la tortue
 
-func nom(a, b) { ... return a + b }
-nom(1, 2)                     // appel de fonction
-random(N)                     // entier 0..N-1
-isWall()                      // 1 si mur devant, sinon 0
+// Tableaux indexés (séquences réutilisables)
+tab(2) = {
+  { forward(1); right(90); },
+  { forward(2); left(90); }
+};
+tab(1);                           // exécute la 1ère séquence
 
-// Expressions : + - * / ( )  -  Strings "..." pour color`}</pre>
+func nom(a, b) { return a + b; }
+nom(1, 2);                        // appel de fonction
+random(N);                        // entier 0..N-1
+isWall();                         // 1 si mur devant, sinon 0`}</pre>
           </details>
         </section>
 
@@ -537,6 +553,7 @@ isWall()                      // 1 si mur devant, sinon 0
               turtleY={ty}
               turtleAngle={angle}
               trail={trail}
+              turtleColor={turtleColor}
             />
             {won && (
               <div className="absolute inset-0 flex items-center justify-center backdrop-blur-sm bg-background/70 rounded-2xl">
