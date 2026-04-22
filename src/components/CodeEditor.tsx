@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import type { Diagnostic } from "@/lib/turtle-lang";
+import type { Diagnostic } from "@/compiler";
 
 interface CodeEditorProps {
   value: string;

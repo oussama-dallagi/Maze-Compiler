@@ -1,6 +1,19 @@
 import { useMemo } from "react";
 import type { Grid } from "@/lib/maze";
 
+export interface TrailSegment {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  /** Couleur CSS (hex, hsl(...) ou nom). */
+  color: string;
+  /**
+   * Largeur du trait. 0 = auto (proportionnel à la cellule).
+   */
+  width: number;
+}
+
 interface MazeBoardProps {
   grid: Grid;
   cellSize: number;
@@ -11,8 +24,8 @@ interface MazeBoardProps {
   turtleY: number;
   /** Angle en degrés, 0 = vers le haut. */
   turtleAngle: number;
-  /** Trace dessinée par la tortue (en coords cellules). */
-  trail?: Array<{ x: number; y: number }>;
+  /** Trace dessinée par la tortue (liste de segments avec couleur/largeur). */
+  trail?: TrailSegment[];
 }
 
 /**
@@ -37,6 +50,7 @@ const MazeBoard = ({
   const width = cellsX * cellSize;
   const height = cellsY * cellSize;
   const stroke = Math.max(2, Math.round(cellSize * 0.12));
+  const defaultTrailWidth = Math.max(2, cellSize * 0.08);
 
   const segments = useMemo(() => {
     const segs: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
@@ -84,14 +98,8 @@ const MazeBoard = ({
   const turtlePxY = turtleY * cellSize + cellSize / 2;
   const r = cellSize * 0.32;
 
-  const trailPath = trail
-    .map(
-      (p, i) =>
-        `${i === 0 ? "M" : "L"} ${p.x * cellSize + cellSize / 2} ${
-          p.y * cellSize + cellSize / 2
-        }`
-    )
-    .join(" ");
+  const cx = (x: number) => x * cellSize + cellSize / 2;
+  const cy = (y: number) => y * cellSize + cellSize / 2;
 
   return (
     <svg
@@ -129,17 +137,20 @@ const MazeBoard = ({
         ))}
       </g>
 
-      {trail.length > 1 && (
-        <path
-          d={trailPath}
-          stroke="hsl(var(--accent))"
-          strokeWidth={Math.max(2, cellSize * 0.08)}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-          opacity={0.7}
-        />
-      )}
+      {/* Trace de la tortue : chaque segment a sa propre couleur / épaisseur */}
+      <g strokeLinecap="round" strokeLinejoin="round" fill="none" opacity={0.85}>
+        {trail.map((t, i) => (
+          <line
+            key={i}
+            x1={cx(t.x1)}
+            y1={cy(t.y1)}
+            x2={cx(t.x2)}
+            y2={cy(t.y2)}
+            stroke={t.color}
+            strokeWidth={t.width > 0 ? t.width : defaultTrailWidth}
+          />
+        ))}
+      </g>
 
       {/* Tortue : disque + indicateur de direction */}
       <g
