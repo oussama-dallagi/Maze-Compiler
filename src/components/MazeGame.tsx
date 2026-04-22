@@ -307,7 +307,7 @@ const MazeGame = () => {
     timerRef.current = window.setTimeout(() => {
       const ok = applyStep(stepIdx);
       if (ok) setStepIdx((i) => i + 1);
-    }, STEP_DELAY);
+    }, speedRef.current);
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
