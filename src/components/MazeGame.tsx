@@ -457,16 +457,26 @@ const MazeGame = () => {
             <summary className="cursor-pointer font-semibold text-foreground">
               Référence du langage
             </summary>
-            <pre className="mt-2 whitespace-pre-wrap leading-relaxed">{`forward <n>     // avance de n cases
-back <n>        // recule de n cases
-right <deg>     // tourne à droite
-left <deg>      // tourne à gauche
-let x = expr    // déclare une variable
-x = expr        // assigne
-repeat <n> { ... }
+            <pre className="mt-2 whitespace-pre-wrap leading-relaxed">{`forward N | back N        // avance / recule
+right deg | left deg      // rotation
+let x = expr              // déclare    x = expr   (assigne)
+repeat N { ... }
 if expr CMP expr { ... } else { ... }
 // CMP : < > <= >= == !=
-// Expressions : + - * /  ( )`}</pre>
+
+color "red" | color "#f00"   // couleur du trait
+width N                       // épaisseur du trait
+speed N                       // 1 (lent) .. 10 (rapide)
+penup | pendown               // lève / pose la plume
+clear                         // efface la trace
+goto x, y                     // téléporte la tortue
+
+func nom(a, b) { ... return a + b }
+nom(1, 2)                     // appel de fonction
+random(N)                     // entier 0..N-1
+isWall()                      // 1 si mur devant, sinon 0
+
+// Expressions : + - * / ( )  -  Strings "..." pour color`}</pre>
           </details>
         </section>
 
