@@ -102,6 +102,7 @@ function traceMove(
 }
 
 const MazeGame = () => {
+  const navigate = useNavigate();
   const [difficulty, setDifficulty] = useState<Difficulty>("medium");
   const [grid, setGrid] = useState<Grid>(() =>
     generateMaze(DIFFICULTIES.medium.cols, DIFFICULTIES.medium.rows)
