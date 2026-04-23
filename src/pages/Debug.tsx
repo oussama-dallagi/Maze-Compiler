@@ -167,10 +167,12 @@ function stmtToTree(s: Stmt): TreeNode {
 // ============================================================
 // Layout d'arbre — variante de Reingold-Tilford simplifiée
 // ============================================================
-type Positioned = TreeNode & {
+type Positioned = {
+  label: string;
+  kind: TreeNode["kind"];
   x: number;
   y: number;
-  width: number; // largeur sous-arbre
+  width: number;
   children: Positioned[];
 };
 
