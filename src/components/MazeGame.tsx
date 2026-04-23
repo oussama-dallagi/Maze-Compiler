@@ -400,7 +400,7 @@ const MazeGame = () => {
                 variant="outline"
                 onClick={() => {
                   sessionStorage.setItem("debug-code", code);
-                  window.open("/debug", "_blank");
+                  navigate("/debug");
                 }}
                 className="gap-1"
               >
