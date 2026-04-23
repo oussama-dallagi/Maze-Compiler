@@ -393,6 +393,17 @@ const MazeGame = () => {
               >
                 <RotateCcw className="w-4 h-4" /> Reset
               </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  sessionStorage.setItem("debug-code", code);
+                  window.open("/debug", "_blank");
+                }}
+                className="gap-1"
+              >
+                <Bug className="w-4 h-4" /> Debug
+              </Button>
             </div>
           </div>
 
