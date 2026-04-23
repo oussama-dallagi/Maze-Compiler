@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { generateMaze, endOf, START, type Grid } from "@/lib/maze";
 import { compile, type Diagnostic, type TurtleStep } from "@/compiler";
