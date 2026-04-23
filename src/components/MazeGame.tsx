@@ -6,7 +6,7 @@ import MazeBoard, { type TrailSegment } from "./MazeBoard";
 import CodeEditor from "./CodeEditor";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Play, RotateCcw, SkipForward, Square, Trophy } from "lucide-react";
+import { Bug, Play, RotateCcw, SkipForward, Square, Trophy } from "lucide-react";
 
 const DIFFICULTIES = {
   easy: { cols: 11, rows: 11, label: "Facile" },
@@ -16,10 +16,10 @@ const DIFFICULTIES = {
 type Difficulty = keyof typeof DIFFICULTIES;
 
 const DEFAULT_CODE = `// Pilote la tortue ! Syntaxe stricte : (args) et ; obligatoires.
-// forward(N); back(N); right(deg); left(deg);
-// repeat(N) { ... }   if(a > b) { ... } else { ... }
-// let x = 1;          color("L", "#ff0000");  color("P", "#00ff00");
-// width(3);  speed(6);  penup();  pendown();  clear();  goto(x, y);
+// forward(N); back(N); right(deg); left(deg);     N > 0 obligatoire
+// repeat(N) { ... }                tantque(cond) { ... }
+// if(a > b) { ... } else { ... }   let x = 1;
+// color("L", "#ff0000"); color("P", "#00ff00"); speed(6);
 // tab(2) = { { forward(1); right(90); }, { forward(2); left(90); } };
 // tab(1);  // exécute la 1ère séquence
 
@@ -232,9 +232,6 @@ const MazeGame = () => {
         case "turn":
           setAngle((a) => a + s.deg);
           return true;
-        case "pen":
-          penRef.current = s.down;
-          return true;
         case "color":
           if (s.target === "P") {
             setTurtleColor(s.color);
@@ -242,33 +239,9 @@ const MazeGame = () => {
             colorRef.current = s.color;
           }
           return true;
-        case "width":
-          widthRef.current = s.width;
-          return true;
         case "speed":
-          // 1 (lent) .. 10 (rapide) -> 540..40 ms
           speedRef.current = Math.max(40, 600 - s.speed * 60);
           return true;
-        case "clear":
-          setTrail([]);
-          return true;
-        case "goto": {
-          const x0 = txRef.current;
-          const y0 = tyRef.current;
-          txRef.current = s.x;
-          tyRef.current = s.y;
-          setTx(s.x);
-          setTy(s.y);
-          pushTrail(x0, y0, s.x, s.y);
-          if (
-            Math.round(s.x) === endCell[0] &&
-            Math.round(s.y) === endCell[1]
-          ) {
-            setWon(true);
-            setRunning(false);
-          }
-          return true;
-        }
         case "move": {
           const x0 = txRef.current;
           const y0 = tyRef.current;
@@ -420,6 +393,17 @@ const MazeGame = () => {
               >
                 <RotateCcw className="w-4 h-4" /> Reset
               </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  sessionStorage.setItem("debug-code", code);
+                  window.open("/debug", "_blank");
+                }}
+                className="gap-1"
+              >
+                <Bug className="w-4 h-4" /> Debug
+              </Button>
             </div>
           </div>
 
@@ -467,27 +451,24 @@ const MazeGame = () => {
               Référence du langage
             </summary>
             <pre className="mt-2 whitespace-pre-wrap leading-relaxed">{`// Syntaxe stricte : (args) et ; obligatoires
-forward(N);   back(N);            // avance / recule
+forward(N);   back(N);            // avance / recule (N > 0)
 right(deg);   left(deg);          // rotation
 let x = expr;                     // déclare    x = expr;   (assigne)
-repeat(N) { ... }
+repeat(N) { ... }                 // boucle N fois (N > 0)
+tantque(expr CMP expr) { ... }    // boucle tant que la condition est vraie
 if(expr CMP expr) { ... } else { ... }
 // CMP : < > <= >= == !=
 
 color("L", "#ff0000");            // L = couleur de la ligne (trait)
 color("P", "#00ff00");            // P = couleur du Personnage (tortue)
-width(N);                         // épaisseur du trait
 speed(N);                         // 1 (lent) .. 10 (rapide)
-penup();   pendown();             // lève / pose la plume
-clear();                          // efface la trace
-goto(x, y);                       // téléporte la tortue
 
 // Tableaux indexés (séquences réutilisables)
 tab(2) = {
   { forward(1); right(90); },
   { forward(2); left(90); }
 };
-tab(1);                           // exécute la 1ère séquence
+tab(1);                           // exécute la 1ère séquence (i > 0)
 
 func nom(a, b) { return a + b; }
 nom(1, 2);                        // appel de fonction
