@@ -109,37 +109,44 @@ export class Interpreter {
         });
         return null;
       }
-      case "Width": {
-        const w = this.toNum(this.evalExpr(s.expr, scope));
-        this.steps.push({ kind: "width", width: w, line: s.line });
-        return null;
-      }
       case "Speed": {
         const sp = this.toNum(this.evalExpr(s.expr, scope));
         this.steps.push({ kind: "speed", speed: sp, line: s.line });
         return null;
       }
-      case "PenUp":
-        this.steps.push({ kind: "pen", down: false, line: s.line });
-        return null;
-      case "PenDown":
-        this.steps.push({ kind: "pen", down: true, line: s.line });
-        return null;
-      case "Clear":
-        this.steps.push({ kind: "clear", line: s.line });
-        return null;
-      case "Goto": {
-        const x = this.toNum(this.evalExpr(s.x, scope));
-        const y = this.toNum(this.evalExpr(s.y, scope));
-        this.steps.push({ kind: "goto", x, y, pen: true, line: s.line });
-        return null;
-      }
       case "Repeat": {
         const n = Math.floor(this.toNum(this.evalExpr(s.count, scope)));
+        if (n <= 0) {
+          this.errors.push({
+            type: "Runtime",
+            message: `repeat(n) attend n > 0 (reçu ${n})`,
+            line: s.line,
+            column: s.column,
+          });
+          return null;
+        }
         for (let i = 0; i < n; i++) {
           const r = this.execBlock(s.body, new Map(scope));
           if (r) return r;
           if (this.steps.length > MAX_STEPS) return null;
+        }
+        return null;
+      }
+      case "While": {
+        let guard = 0;
+        while (this.evalCond(s.cond, scope)) {
+          const r = this.execBlock(s.body, new Map(scope));
+          if (r) return r;
+          if (this.steps.length > MAX_STEPS) return null;
+          if (++guard > MAX_STEPS) {
+            this.errors.push({
+              type: "Runtime",
+              message: "tantque : limite d'itérations dépassée (boucle infinie ?)",
+              line: s.line,
+              column: s.column,
+            });
+            return null;
+          }
         }
         return null;
       }
