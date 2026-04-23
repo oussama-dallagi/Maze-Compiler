@@ -42,20 +42,16 @@ export class SemanticAnalyzer {
         case "Move":
         case "Turn":
         case "Color":
-        case "Width":
         case "Speed":
           this.checkExpr(s.expr, scope);
           break;
-        case "PenUp":
-        case "PenDown":
-        case "Clear":
-          break;
-        case "Goto":
-          this.checkExpr(s.x, scope);
-          this.checkExpr(s.y, scope);
-          break;
         case "Repeat":
           this.checkExpr(s.count, scope);
+          this.checkStmts(s.body, new Set(scope));
+          break;
+        case "While":
+          this.checkExpr(s.cond.left, scope);
+          this.checkExpr(s.cond.right, scope);
           this.checkStmts(s.body, new Set(scope));
           break;
         case "If":
