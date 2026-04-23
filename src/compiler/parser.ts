@@ -1,9 +1,7 @@
 // =====================================================================
 // Analyse syntaxique (rôle de Bison) — version STRICTE
 // Toute instruction doit avoir des parenthèses (args) et finir par ';'.
-// Ajoute le support des tableaux indexés :
-//   tab(n) = { { ...stmts; }, { ...stmts; }, ... };
-//   tab(i);    // exécute la i-ème séquence (1-based)
+// Supporte : tab(n) indexés, tantque(cond){...}, validation n>0.
 // =====================================================================
 
 import {
@@ -42,8 +40,31 @@ export class Parser {
   // ---------- Statements ----------
 
   /**
-   * Parse une seule instruction (toujours terminée par ';' sauf blocs).
+   * Vérifie qu'une expression littérale est strictement positive.
+   * (Pour les expressions calculées, la vérification a lieu à l'exécution.)
    */
+  private assertPositiveLiteral(e: Expr, label: string): boolean {
+    if (e.kind === "Num" && e.value <= 0) {
+      this.errors.push({
+        type: "Semantic",
+        message: `${label} attend un nombre strictement positif (reçu ${e.value})`,
+        line: e.line,
+        column: e.column,
+      });
+      return false;
+    }
+    if (e.kind === "Neg") {
+      this.errors.push({
+        type: "Semantic",
+        message: `${label} attend un nombre strictement positif (valeur négative)`,
+        line: e.line,
+        column: e.column,
+      });
+      return false;
+    }
+    return true;
+  }
+
   private parseStatement(): Stmt | null {
     const t = this.peek();
     switch (t.type) {
@@ -52,6 +73,8 @@ export class Parser {
         this.advance();
         const e = this.parseParenExpr();
         if (!e) return null;
+        const label = t.type === TokenType.FORWARD ? "forward(n)" : "back(n)";
+        this.assertPositiveLiteral(e, label);
         if (!this.expectSemi()) return null;
         return {
           kind: "Move",
@@ -77,7 +100,6 @@ export class Parser {
       }
       case TokenType.COLOR: {
         this.advance();
-        // color("L"|"P", "#hex");
         if (!this.expect(TokenType.LPAREN, "(")) return null;
         const targetTok = this.peek();
         if (targetTok.type !== TokenType.STRING) {
@@ -115,13 +137,6 @@ export class Parser {
           column: t.column,
         };
       }
-      case TokenType.WIDTH: {
-        this.advance();
-        const e = this.parseParenExpr();
-        if (!e) return null;
-        if (!this.expectSemi()) return null;
-        return { kind: "Width", expr: e, line: t.line, column: t.column };
-      }
       case TokenType.SPEED: {
         this.advance();
         const e = this.parseParenExpr();
@@ -129,44 +144,30 @@ export class Parser {
         if (!this.expectSemi()) return null;
         return { kind: "Speed", expr: e, line: t.line, column: t.column };
       }
-      case TokenType.PENUP: {
-        this.advance();
-        if (!this.expectEmptyParens()) return null;
-        if (!this.expectSemi()) return null;
-        return { kind: "PenUp", line: t.line, column: t.column };
-      }
-      case TokenType.PENDOWN: {
-        this.advance();
-        if (!this.expectEmptyParens()) return null;
-        if (!this.expectSemi()) return null;
-        return { kind: "PenDown", line: t.line, column: t.column };
-      }
-      case TokenType.CLEAR: {
-        this.advance();
-        if (!this.expectEmptyParens()) return null;
-        if (!this.expectSemi()) return null;
-        return { kind: "Clear", line: t.line, column: t.column };
-      }
-      case TokenType.GOTO: {
-        this.advance();
-        if (!this.expect(TokenType.LPAREN, "(")) return null;
-        const x = this.parseExpr();
-        if (!x) return null;
-        if (!this.expect(TokenType.COMMA, ",")) return null;
-        const y = this.parseExpr();
-        if (!y) return null;
-        if (!this.expect(TokenType.RPAREN, ")")) return null;
-        if (!this.expectSemi()) return null;
-        return { kind: "Goto", x, y, line: t.line, column: t.column };
-      }
       case TokenType.REPEAT: {
         this.advance();
         const c = this.parseParenExpr();
         if (!c) return null;
+        this.assertPositiveLiteral(c, "repeat(n)");
         const body = this.parseBlock();
         return {
           kind: "Repeat",
           count: c,
+          body,
+          line: t.line,
+          column: t.column,
+        };
+      }
+      case TokenType.WHILE: {
+        this.advance();
+        if (!this.expect(TokenType.LPAREN, "(")) return null;
+        const cond = this.parseCond();
+        if (!cond) return null;
+        if (!this.expect(TokenType.RPAREN, ")")) return null;
+        const body = this.parseBlock();
+        return {
+          kind: "While",
+          cond,
           body,
           line: t.line,
           column: t.column,
@@ -248,7 +249,6 @@ export class Parser {
         return this.parseTab();
       }
       case TokenType.IDENTIFIER: {
-        // Affectation : IDENT = expr ;
         if (this.peek(1).type === TokenType.EQUALS) {
           const name = this.advance();
           this.advance(); // =
@@ -263,7 +263,6 @@ export class Parser {
             column: name.column,
           };
         }
-        // Sinon, expression-statement (appel de fonction utilisateur) ;
         const expr = this.parseExpr();
         if (!expr) return null;
         if (!this.expectSemi()) return null;
@@ -286,11 +285,6 @@ export class Parser {
     }
   }
 
-  /**
-   * Parse soit une déclaration `tab(n) = { {seq}, {seq} };`
-   * soit un appel `tab(i);`.
-   * On distingue en regardant après la `)` : si on a `=` -> déclaration.
-   */
   private parseTab(): Stmt | null {
     const tabTok = this.advance(); // 'tab'
     if (!this.expect(TokenType.LPAREN, "(")) return null;
@@ -299,12 +293,11 @@ export class Parser {
     if (!this.expect(TokenType.RPAREN, ")")) return null;
 
     if (this.peek().type === TokenType.EQUALS) {
-      // Déclaration
       this.advance(); // =
       if (inner.kind !== "Num" || !Number.isInteger(inner.value) || inner.value <= 0) {
         this.errors.push({
-          type: "Syntax",
-          message: "tab(n) attend un entier positif comme taille",
+          type: "Semantic",
+          message: "tab(n) attend un entier strictement positif comme taille",
           line: tabTok.line,
           column: tabTok.column,
           length: 3,
@@ -316,7 +309,7 @@ export class Parser {
       const sequences: Stmt[][] = [];
       if (this.peek().type !== TokenType.RBRACE) {
         while (true) {
-          const seq = this.parseBlock(); // { stmts; }
+          const seq = this.parseBlock();
           sequences.push(seq);
           if (this.peek().type !== TokenType.COMMA) break;
           this.advance();
@@ -342,6 +335,7 @@ export class Parser {
       };
     }
     // Appel : tab(i);
+    this.assertPositiveLiteral(inner, "tab(i)");
     if (!this.expectSemi()) return null;
     return {
       kind: "TabCall",
@@ -370,31 +364,12 @@ export class Parser {
     return stmts;
   }
 
-  /** Parse `( expr )` — utilisée pour les commandes 1-arg. */
   private parseParenExpr(): Expr | null {
     if (!this.expect(TokenType.LPAREN, "(")) return null;
     const e = this.parseExpr();
     if (!e) return null;
     if (!this.expect(TokenType.RPAREN, ")")) return null;
     return e;
-  }
-
-  /** Parse `()` strictement vide. */
-  private expectEmptyParens(): boolean {
-    if (!this.expect(TokenType.LPAREN, "(")) return false;
-    if (this.peek().type !== TokenType.RPAREN) {
-      const t = this.peek();
-      this.errors.push({
-        type: "Syntax",
-        message: "Cette commande n'accepte pas d'argument",
-        line: t.line,
-        column: t.column,
-        length: Math.max(1, t.length),
-      });
-      return false;
-    }
-    this.advance();
-    return true;
   }
 
   private expectSemi(): boolean {
@@ -504,7 +479,6 @@ export class Parser {
       t.type === TokenType.ISWALL
     ) {
       this.advance();
-      // Appel de fonction si suivi de (
       if (this.peek().type === TokenType.LPAREN) {
         this.advance();
         const args: Expr[] = [];
@@ -583,13 +557,9 @@ export class Parser {
       TokenType.LEFT,
       TokenType.RIGHT,
       TokenType.COLOR,
-      TokenType.WIDTH,
       TokenType.SPEED,
-      TokenType.PENUP,
-      TokenType.PENDOWN,
-      TokenType.CLEAR,
-      TokenType.GOTO,
       TokenType.REPEAT,
+      TokenType.WHILE,
       TokenType.IF,
       TokenType.LET,
       TokenType.FUNC,

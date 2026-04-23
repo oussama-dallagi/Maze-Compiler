@@ -6,6 +6,7 @@ export enum TokenType {
   // Mots-clés de structure
   LET = "LET",
   REPEAT = "REPEAT",
+  WHILE = "WHILE",
   IF = "IF",
   ELSE = "ELSE",
   FUNC = "FUNC",
@@ -18,11 +19,6 @@ export enum TokenType {
   LEFT = "LEFT",
   RIGHT = "RIGHT",
   COLOR = "COLOR",
-  PENUP = "PENUP",
-  PENDOWN = "PENDOWN",
-  WIDTH = "WIDTH",
-  GOTO = "GOTO",
-  CLEAR = "CLEAR",
   SPEED = "SPEED",
 
   // Fonctions intégrées (capteurs / utilitaires)
@@ -131,21 +127,17 @@ export type Stmt =
       line: number;
       column: number;
     }
-  | { kind: "Width"; expr: Expr; line: number; column: number }
   | { kind: "Speed"; expr: Expr; line: number; column: number }
-  | { kind: "PenUp"; line: number; column: number }
-  | { kind: "PenDown"; line: number; column: number }
-  | { kind: "Clear"; line: number; column: number }
   | {
-      kind: "Goto";
-      x: Expr;
-      y: Expr;
+      kind: "Repeat";
+      count: Expr;
+      body: Stmt[];
       line: number;
       column: number;
     }
   | {
-      kind: "Repeat";
-      count: Expr;
+      kind: "While";
+      cond: Cond;
       body: Stmt[];
       line: number;
       column: number;
@@ -192,22 +184,12 @@ export type TurtleStep =
   | { kind: "move"; dx: number; dy: number; pen: boolean; line: number }
   | { kind: "turn"; deg: number; line: number }
   | {
-      kind: "goto";
-      x: number;
-      y: number;
-      pen: boolean;
-      line: number;
-    }
-  | { kind: "pen"; down: boolean; line: number }
-  | {
       kind: "color";
       target: ColorTarget;
       color: string;
       line: number;
     }
-  | { kind: "width"; width: number; line: number }
-  | { kind: "speed"; speed: number; line: number }
-  | { kind: "clear"; line: number };
+  | { kind: "speed"; speed: number; line: number };
 
 // ---------- Adaptateur vers l'ancien format Diagnostic (UI) ----------
 
@@ -238,6 +220,8 @@ export function toDiagnostic(e: CompilerError): Diagnostic {
 export const KEYWORDS: Record<string, TokenType> = {
   let: TokenType.LET,
   repeat: TokenType.REPEAT,
+  tantque: TokenType.WHILE,
+  while: TokenType.WHILE,
   if: TokenType.IF,
   else: TokenType.ELSE,
   func: TokenType.FUNC,
@@ -253,13 +237,6 @@ export const KEYWORDS: Record<string, TokenType> = {
   right: TokenType.RIGHT,
   rt: TokenType.RIGHT,
   color: TokenType.COLOR,
-  penup: TokenType.PENUP,
-  pu: TokenType.PENUP,
-  pendown: TokenType.PENDOWN,
-  pd: TokenType.PENDOWN,
-  width: TokenType.WIDTH,
-  goto: TokenType.GOTO,
-  clear: TokenType.CLEAR,
   speed: TokenType.SPEED,
   random: TokenType.RANDOM,
   isWall: TokenType.ISWALL,
