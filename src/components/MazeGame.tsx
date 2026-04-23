@@ -232,9 +232,6 @@ const MazeGame = () => {
         case "turn":
           setAngle((a) => a + s.deg);
           return true;
-        case "pen":
-          penRef.current = s.down;
-          return true;
         case "color":
           if (s.target === "P") {
             setTurtleColor(s.color);
@@ -242,33 +239,9 @@ const MazeGame = () => {
             colorRef.current = s.color;
           }
           return true;
-        case "width":
-          widthRef.current = s.width;
-          return true;
         case "speed":
-          // 1 (lent) .. 10 (rapide) -> 540..40 ms
           speedRef.current = Math.max(40, 600 - s.speed * 60);
           return true;
-        case "clear":
-          setTrail([]);
-          return true;
-        case "goto": {
-          const x0 = txRef.current;
-          const y0 = tyRef.current;
-          txRef.current = s.x;
-          tyRef.current = s.y;
-          setTx(s.x);
-          setTy(s.y);
-          pushTrail(x0, y0, s.x, s.y);
-          if (
-            Math.round(s.x) === endCell[0] &&
-            Math.round(s.y) === endCell[1]
-          ) {
-            setWon(true);
-            setRunning(false);
-          }
-          return true;
-        }
         case "move": {
           const x0 = txRef.current;
           const y0 = tyRef.current;
