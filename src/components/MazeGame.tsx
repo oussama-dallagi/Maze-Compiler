@@ -16,10 +16,10 @@ const DIFFICULTIES = {
 type Difficulty = keyof typeof DIFFICULTIES;
 
 const DEFAULT_CODE = `// Pilote la tortue ! Syntaxe stricte : (args) et ; obligatoires.
-// forward(N); back(N); right(deg); left(deg);
-// repeat(N) { ... }   if(a > b) { ... } else { ... }
-// let x = 1;          color("L", "#ff0000");  color("P", "#00ff00");
-// width(3);  speed(6);  penup();  pendown();  clear();  goto(x, y);
+// forward(N); back(N); right(deg); left(deg);     N > 0 obligatoire
+// repeat(N) { ... }                tantque(cond) { ... }
+// if(a > b) { ... } else { ... }   let x = 1;
+// color("L", "#ff0000"); color("P", "#00ff00"); speed(6);
 // tab(2) = { { forward(1); right(90); }, { forward(2); left(90); } };
 // tab(1);  // exécute la 1ère séquence
 
@@ -440,27 +440,24 @@ const MazeGame = () => {
               Référence du langage
             </summary>
             <pre className="mt-2 whitespace-pre-wrap leading-relaxed">{`// Syntaxe stricte : (args) et ; obligatoires
-forward(N);   back(N);            // avance / recule
+forward(N);   back(N);            // avance / recule (N > 0)
 right(deg);   left(deg);          // rotation
 let x = expr;                     // déclare    x = expr;   (assigne)
-repeat(N) { ... }
+repeat(N) { ... }                 // boucle N fois (N > 0)
+tantque(expr CMP expr) { ... }    // boucle tant que la condition est vraie
 if(expr CMP expr) { ... } else { ... }
 // CMP : < > <= >= == !=
 
 color("L", "#ff0000");            // L = couleur de la ligne (trait)
 color("P", "#00ff00");            // P = couleur du Personnage (tortue)
-width(N);                         // épaisseur du trait
 speed(N);                         // 1 (lent) .. 10 (rapide)
-penup();   pendown();             // lève / pose la plume
-clear();                          // efface la trace
-goto(x, y);                       // téléporte la tortue
 
 // Tableaux indexés (séquences réutilisables)
 tab(2) = {
   { forward(1); right(90); },
   { forward(2); left(90); }
 };
-tab(1);                           // exécute la 1ère séquence
+tab(1);                           // exécute la 1ère séquence (i > 0)
 
 func nom(a, b) { return a + b; }
 nom(1, 2);                        // appel de fonction
