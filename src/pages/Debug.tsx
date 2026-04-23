@@ -192,22 +192,10 @@ function layout(node: TreeNode, depth = 0): Positioned {
       H_GAP * (children.length - 1);
     width = Math.max(width, NODE_W);
   }
-  // place enfants côte à côte
-  let cursor = 0;
-  const childrenWidth =
-    children.reduce((acc, c) => acc + c.width, 0) +
-    H_GAP * Math.max(0, children.length - 1);
-  const startX = (width - childrenWidth) / 2;
-  for (const c of children) {
-    shiftX(c, startX + cursor + c.width / 2 - c.width / 2);
-    // Nous voulons positionner le centre de c à startX + cursor + c.width/2
-    // Mais shiftX ajoute simplement; redéfinissons proprement :
-    cursor += c.width + H_GAP;
-  }
-  // Redo with absolute positions: easier to set x recursively below.
   return {
-    ...node,
-    x: width / 2, // centre du nœud dans son sous-arbre
+    label: node.label,
+    kind: node.kind,
+    x: width / 2,
     y: depth * (NODE_H + V_GAP),
     width,
     children,
