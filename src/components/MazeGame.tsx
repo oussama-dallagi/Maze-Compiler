@@ -344,8 +344,13 @@ const MazeGame = () => {
   return (
     <div className="min-h-screen px-4 py-6 flex flex-col items-center gap-6">
       <header className="text-center space-y-1">
+        <img
+          src="/maze-compiler-logo.png"
+          alt="Maze Compiler logo"
+          className="w-16 h-16 mx-auto mb-2 mix-blend-multiply"
+        />
         <h1 className="text-3xl md:text-4xl font-bold text-gradient tracking-tight">
-          Logo Maze Compiler
+          Maze Compiler
         </h1>
         <p className="text-muted-foreground text-sm">
           Programmez la tortue pour atteindre la sortie. Analyses lexicale,
