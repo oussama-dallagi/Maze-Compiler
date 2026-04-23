@@ -202,10 +202,8 @@ function layout(node: TreeNode, depth = 0): Positioned {
   };
 }
 
-function shiftX(node: Positioned, dx: number) {
-  node.x += dx;
-  for (const c of node.children) shiftX(c, dx);
-}
+
+
 
 // Recalcule positions absolues une fois layout initial fait
 function place(node: Positioned, offsetX: number, depth: number) {
