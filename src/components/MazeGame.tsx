@@ -6,7 +6,7 @@ import MazeBoard, { type TrailSegment } from "./MazeBoard";
 import CodeEditor from "./CodeEditor";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Play, RotateCcw, SkipForward, Square, Trophy } from "lucide-react";
+import { Bug, Play, RotateCcw, SkipForward, Square, Trophy } from "lucide-react";
 
 const DIFFICULTIES = {
   easy: { cols: 11, rows: 11, label: "Facile" },
