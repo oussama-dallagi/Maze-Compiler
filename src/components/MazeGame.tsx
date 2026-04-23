@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { generateMaze, endOf, START, type Grid } from "@/lib/maze";
 import { compile, type Diagnostic, type TurtleStep } from "@/compiler";
@@ -101,6 +102,7 @@ function traceMove(
 }
 
 const MazeGame = () => {
+  const navigate = useNavigate();
   const [difficulty, setDifficulty] = useState<Difficulty>("medium");
   const [grid, setGrid] = useState<Grid>(() =>
     generateMaze(DIFFICULTIES.medium.cols, DIFFICULTIES.medium.rows)
@@ -398,7 +400,7 @@ const MazeGame = () => {
                 variant="outline"
                 onClick={() => {
                   sessionStorage.setItem("debug-code", code);
-                  window.open("/debug", "_blank");
+                  navigate("/debug");
                 }}
                 className="gap-1"
               >
